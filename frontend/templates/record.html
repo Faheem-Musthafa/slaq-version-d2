@@ -1,0 +1,542 @@
+{% extends 'base.html' %}
+
+{% block title %}Record Audio - SLAQ{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto py-6 sm:px-6 lg:px-8">
+    <div class="bg-white shadow sm:rounded-lg">
+        <div class="px-4 py-5 sm:p-6">
+            <h3 class="text-lg leading-6 font-medium text-gray-900 mb-4">
+                Record or Upload Audio Sample
+            </h3>
+            <p class="mt-2 text-sm text-gray-500 mb-6">
+                Record live using your microphone or upload a pre-recorded audio file.
+            </p>
+
+            <!-- Tab Navigation -->
+            <div class="border-b border-gray-200 mb-6">
+                <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                    <button id="recordTab" class="tab-button border-blue-500 text-blue-600 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                        <i class="fas fa-microphone mr-2"></i>
+                        Record Live
+                    </button>
+                    <button id="uploadTab" class="tab-button border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">
+                        <i class="fas fa-file-upload mr-2"></i>
+                        Upload File
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Recording Interface -->
+            <div id="recordSection" class="text-center">
+                <!-- Status Display -->
+                <div id="recordingStatus" class="mb-6">
+                    <div class="inline-flex items-center px-4 py-2 rounded-full text-sm font-medium bg-gray-100 text-gray-800">
+                        <i class="fas fa-info-circle mr-2"></i>
+                        <span id="statusText">Ready to record</span>
+                    </div>
+                </div>
+
+                <!-- Microphone Button -->
+                <div class="mb-6">
+                    <button id="recordButton" class="inline-flex items-center justify-center w-32 h-32 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-lg transform transition hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-300">
+                        <i id="micIcon" class="fas fa-microphone text-5xl"></i>
+                    </button>
+                </div>
+
+                <!-- Timer Display -->
+                <div class="mb-6">
+                    <div class="text-4xl font-bold text-gray-900" id="timer">00:00</div>
+                </div>
+
+                <!-- Audio Visualizer -->
+                <div class="mb-6 flex justify-center">
+                    <canvas id="visualizer" width="600" height="100" class="border border-gray-200 rounded-lg"></canvas>
+                </div>
+
+                <!-- Audio Player (hidden initially) -->
+                <div id="audioPlayerContainer" class="mb-6 hidden">
+                    <audio id="audioPlayer" controls class="w-full"></audio>
+                </div>
+
+                <!-- Control Buttons -->
+                <div class="flex justify-center space-x-4 mb-6">
+                    <button id="playButton" class="hidden inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        <i class="fas fa-play mr-2"></i>
+                        Play
+                    </button>
+                    <button id="resetButton" class="hidden inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        <i class="fas fa-redo mr-2"></i>
+                        Record Again
+                    </button>
+                </div>
+
+                <!-- Upload Form (for recorded audio) -->
+                <form id="uploadForm" class="hidden">
+                    <div class="mb-4">
+                        <label for="targetTranscript" class="block text-sm font-medium text-gray-700 mb-2">
+                            Target Transcript (Optional)
+                        </label>
+                        <textarea id="targetTranscript" name="targetTranscript" rows="3" class="shadow-sm focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Enter the text you're reading or speaking..."></textarea>
+                    </div>
+                    <button type="submit" id="uploadButton" class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500">
+                        <i class="fas fa-upload mr-2"></i>
+                        Upload & Analyze
+                    </button>
+                </form>
+            </div>
+
+            <!-- File Upload Section -->
+            <div id="uploadSection" class="hidden">
+                <form id="fileUploadForm" class="max-w-2xl mx-auto">
+                    <!-- File Dropzone -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Audio File
+                        </label>
+                        <div id="dropzone" class="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center hover:border-blue-400 transition cursor-pointer">
+                            <input type="file" id="fileInput" name="audio_file" accept="audio/*,.webm,.mp3,.wav,.ogg,.m4a" class="hidden" required>
+                            <div id="dropzoneContent">
+                                <i class="fas fa-cloud-upload-alt text-5xl text-gray-400 mb-4"></i>
+                                <p class="text-sm text-gray-600 mb-2">
+                                    <span class="font-semibold text-blue-600 hover:text-blue-500">Click to upload</span> or drag and drop
+                                </p>
+                                <p class="text-xs text-gray-500">
+                                    MP3, WAV, WebM, OGG, M4A (Max 50MB)
+                                </p>
+                            </div>
+                            <div id="fileInfo" class="hidden">
+                                <i class="fas fa-file-audio text-5xl text-blue-500 mb-4"></i>
+                                <p id="fileName" class="text-sm font-medium text-gray-900 mb-2"></p>
+                                <p id="fileSize" class="text-xs text-gray-500 mb-4"></p>
+                                <button type="button" id="removeFile" class="text-sm text-red-600 hover:text-red-500">
+                                    <i class="fas fa-times mr-1"></i> Remove
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview Audio -->
+                    <div id="fileAudioPlayer" class="mb-6 hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">
+                            Preview
+                        </label>
+                        <audio id="previewPlayer" controls class="w-full"></audio>
+                    </div>
+
+                    <!-- Target Transcript -->
+                    <div class="mb-6">
+                        <label for="fileTargetTranscript" class="block text-sm font-medium text-gray-700 mb-2">
+                            Target Transcript (Optional)
+                        </label>
+                        <textarea id="fileTargetTranscript" name="targetTranscript" rows="4" class="shadow-sm focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md" placeholder="Enter the text you're reading or speaking for more accurate analysis..."></textarea>
+                        <p class="mt-1 text-xs text-gray-500">Providing the transcript helps improve analysis accuracy</p>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <div class="flex justify-end">
+                        <button type="submit" id="fileUploadButton" class="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed">
+                            <i class="fas fa-upload mr-2"></i>
+                            Upload & Analyze
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Instructions -->
+    <div class="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4">
+        <h4 class="text-sm font-medium text-blue-900 mb-2">
+            <i class="fas fa-info-circle mr-2"></i>
+            Recording Tips
+        </h4>
+        <ul class="text-sm text-blue-800 space-y-1 list-disc list-inside">
+            <li>Find a quiet environment to minimize background noise</li>
+            <li>Speak clearly and at a natural pace</li>
+            <li>Keep the recording between 30 seconds to 5 minutes</li>
+            <li>You can optionally provide the text you're reading for better analysis</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// CSRF token helper
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+
+// Tab switching
+const recordTab = document.getElementById('recordTab');
+const uploadTab = document.getElementById('uploadTab');
+const recordSection = document.getElementById('recordSection');
+const uploadSection = document.getElementById('uploadSection');
+
+recordTab.addEventListener('click', () => {
+    recordSection.classList.remove('hidden');
+    uploadSection.classList.add('hidden');
+    recordTab.classList.remove('border-transparent', 'text-gray-500');
+    recordTab.classList.add('border-blue-500', 'text-blue-600');
+    uploadTab.classList.remove('border-blue-500', 'text-blue-600');
+    uploadTab.classList.add('border-transparent', 'text-gray-500');
+});
+
+uploadTab.addEventListener('click', () => {
+    recordSection.classList.add('hidden');
+    uploadSection.classList.remove('hidden');
+    uploadTab.classList.remove('border-transparent', 'text-gray-500');
+    uploadTab.classList.add('border-blue-500', 'text-blue-600');
+    recordTab.classList.remove('border-blue-500', 'text-blue-600');
+    recordTab.classList.add('border-transparent', 'text-gray-500');
+});
+
+// File upload handling
+const fileInput = document.getElementById('fileInput');
+const dropzone = document.getElementById('dropzone');
+const dropzoneContent = document.getElementById('dropzoneContent');
+const fileInfo = document.getElementById('fileInfo');
+const fileName = document.getElementById('fileName');
+const fileSize = document.getElementById('fileSize');
+const removeFile = document.getElementById('removeFile');
+const fileAudioPlayer = document.getElementById('fileAudioPlayer');
+const previewPlayer = document.getElementById('previewPlayer');
+const fileUploadForm = document.getElementById('fileUploadForm');
+const fileUploadButton = document.getElementById('fileUploadButton');
+
+// Click to select file
+dropzone.addEventListener('click', () => {
+    fileInput.click();
+});
+
+// Drag and drop
+dropzone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropzone.classList.add('border-blue-400', 'bg-blue-50');
+});
+
+dropzone.addEventListener('dragleave', () => {
+    dropzone.classList.remove('border-blue-400', 'bg-blue-50');
+});
+
+dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('border-blue-400', 'bg-blue-50');
+    
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+        handleFileSelect(files[0]);
+    }
+});
+
+fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+        handleFileSelect(e.target.files[0]);
+    }
+});
+
+removeFile.addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInput.value = '';
+    dropzoneContent.classList.remove('hidden');
+    fileInfo.classList.add('hidden');
+    fileAudioPlayer.classList.add('hidden');
+    previewPlayer.src = '';
+});
+
+function handleFileSelect(file) {
+    // Validate file type
+    const validTypes = ['audio/mpeg', 'audio/wav', 'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/x-m4a'];
+    if (!validTypes.includes(file.type) && !file.name.match(/\.(mp3|wav|webm|ogg|m4a)$/i)) {
+        alert('Please select a valid audio file (MP3, WAV, WebM, OGG, M4A)');
+        return;
+    }
+    
+    // Validate file size (50MB max)
+    const maxSize = 50 * 1024 * 1024;
+    if (file.size > maxSize) {
+        alert('File size must be less than 50MB');
+        return;
+    }
+    
+    // Show file info
+    fileName.textContent = file.name;
+    fileSize.textContent = formatFileSize(file.size);
+    dropzoneContent.classList.add('hidden');
+    fileInfo.classList.remove('hidden');
+    
+    // Show audio preview
+    const audioUrl = URL.createObjectURL(file);
+    previewPlayer.src = audioUrl;
+    fileAudioPlayer.classList.remove('hidden');
+}
+
+function formatFileSize(bytes) {
+    if (bytes === 0) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+}
+
+// Handle file upload
+fileUploadForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    if (!fileInput.files || fileInput.files.length === 0) {
+        alert('Please select an audio file');
+        return;
+    }
+    
+    const formData = new FormData();
+    formData.append('audio_file', fileInput.files[0]);
+    formData.append('target_transcript', document.getElementById('fileTargetTranscript').value);
+    
+    fileUploadButton.disabled = true;
+    fileUploadButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Analyzing...';
+    
+    try {
+        const response = await fetch('/api/recordings/upload/', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': getCookie('csrftoken')
+            }
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok && data.status === 'success') {
+            alert('File uploaded and analyzed successfully!');
+            window.location.href = data.redirect_url || `/dashboard/recordings/${data.recording_id}/`;
+        } else {
+            const errorMsg = data.message || 'Unknown error occurred';
+            console.error('Upload error:', data);
+            alert('Upload failed: ' + errorMsg);
+            fileUploadButton.disabled = false;
+            fileUploadButton.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload & Analyze';
+        }
+    } catch (error) {
+        console.error('Upload error:', error);
+        alert('Upload failed. Please check your connection and try again.');
+        fileUploadButton.disabled = false;
+        fileUploadButton.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload & Analyze';
+    }
+});
+
+// Recording functionality (existing code)
+let mediaRecorder;
+let audioChunks = [];
+let audioBlob;
+let startTime;
+let timerInterval;
+let audioContext;
+let analyser;
+let dataArray;
+let animationId;
+
+const recordButton = document.getElementById('recordButton');
+const micIcon = document.getElementById('micIcon');
+const statusText = document.getElementById('statusText');
+const timer = document.getElementById('timer');
+const visualizer = document.getElementById('visualizer');
+const audioPlayerContainer = document.getElementById('audioPlayerContainer');
+const audioPlayer = document.getElementById('audioPlayer');
+const playButton = document.getElementById('playButton');
+const resetButton = document.getElementById('resetButton');
+const uploadForm = document.getElementById('uploadForm');
+const uploadButton = document.getElementById('uploadButton');
+
+recordButton.addEventListener('click', toggleRecording);
+resetButton.addEventListener('click', resetRecording);
+uploadForm.addEventListener('submit', handleUpload);
+
+async function toggleRecording() {
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        await startRecording();
+    } else {
+        stopRecording();
+    }
+}
+
+async function startRecording() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioContext.createMediaStreamSource(stream);
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
+        
+        const bufferLength = analyser.frequencyBinCount;
+        dataArray = new Uint8Array(bufferLength);
+        
+        visualize();
+        
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        
+        mediaRecorder.ondataavailable = (event) => {
+            audioChunks.push(event.data);
+        };
+        
+        mediaRecorder.onstop = () => {
+            audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            const audioUrl = URL.createObjectURL(audioBlob);
+            audioPlayer.src = audioUrl;
+            audioPlayerContainer.classList.remove('hidden');
+            playButton.classList.remove('hidden');
+            resetButton.classList.remove('hidden');
+            uploadForm.classList.remove('hidden');
+            
+            stream.getTracks().forEach(track => track.stop());
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+        };
+        
+        mediaRecorder.start();
+        startTime = Date.now();
+        timerInterval = setInterval(updateTimer, 1000);
+        
+        recordButton.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+        recordButton.classList.add('bg-red-600', 'hover:bg-red-700', 'animate-pulse');
+        micIcon.classList.remove('fa-microphone');
+        micIcon.classList.add('fa-stop');
+        statusText.textContent = 'Recording...';
+        statusText.parentElement.classList.remove('bg-gray-100', 'text-gray-800');
+        statusText.parentElement.classList.add('bg-red-100', 'text-red-800');
+        
+    } catch (error) {
+        console.error('Error accessing microphone:', error);
+        alert('Unable to access microphone. Please grant permission and try again.');
+    }
+}
+
+function stopRecording() {
+    if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+        clearInterval(timerInterval);
+        
+        recordButton.classList.remove('bg-red-600', 'hover:bg-red-700', 'animate-pulse');
+        recordButton.classList.add('bg-blue-600', 'hover:bg-blue-700');
+        micIcon.classList.remove('fa-stop');
+        micIcon.classList.add('fa-microphone');
+        statusText.textContent = 'Recording complete';
+        statusText.parentElement.classList.remove('bg-red-100', 'text-red-800');
+        statusText.parentElement.classList.add('bg-green-100', 'text-green-800');
+    }
+}
+
+function updateTimer() {
+    const elapsed = Math.floor((Date.now() - startTime) / 1000);
+    const minutes = Math.floor(elapsed / 60);
+    const seconds = elapsed % 60;
+    timer.textContent = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function visualize() {
+    const canvas = visualizer;
+    const canvasCtx = canvas.getContext('2d');
+    const WIDTH = canvas.width;
+    const HEIGHT = canvas.height;
+    
+    analyser.getByteTimeDomainData(dataArray);
+    
+    canvasCtx.fillStyle = 'rgb(255, 255, 255)';
+    canvasCtx.fillRect(0, 0, WIDTH, HEIGHT);
+    
+    canvasCtx.lineWidth = 2;
+    canvasCtx.strokeStyle = 'rgb(59, 130, 246)';
+    canvasCtx.beginPath();
+    
+    const sliceWidth = WIDTH / analyser.frequencyBinCount;
+    let x = 0;
+    
+    for (let i = 0; i < analyser.frequencyBinCount; i++) {
+        const v = dataArray[i] / 128.0;
+        const y = v * HEIGHT / 2;
+        
+        if (i === 0) {
+            canvasCtx.moveTo(x, y);
+        } else {
+            canvasCtx.lineTo(x, y);
+        }
+        
+        x += sliceWidth;
+    }
+    
+    canvasCtx.lineTo(WIDTH, HEIGHT / 2);
+    canvasCtx.stroke();
+    
+    animationId = requestAnimationFrame(visualize);
+}
+
+function resetRecording() {
+    audioChunks = [];
+    audioBlob = null;
+    timer.textContent = '00:00';
+    audioPlayerContainer.classList.add('hidden');
+    playButton.classList.add('hidden');
+    resetButton.classList.add('hidden');
+    uploadForm.classList.add('hidden');
+    statusText.textContent = 'Ready to record';
+    statusText.parentElement.classList.remove('bg-green-100', 'text-green-800');
+    statusText.parentElement.classList.add('bg-gray-100', 'text-gray-800');
+}
+
+async function handleUpload(e) {
+    e.preventDefault();
+    
+    if (!audioBlob) {
+        alert('Please record audio first');
+        return;
+    }
+    
+    uploadButton.disabled = true;
+    uploadButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Uploading...';
+    
+    const formData = new FormData();
+    formData.append('audio_file', audioBlob, 'recording.webm');
+    formData.append('target_transcript', document.getElementById('targetTranscript').value);
+    formData.append('duration', Math.floor((Date.now() - startTime) / 1000));
+    
+    try {
+        const response = await fetch('/api/recordings/upload/', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}'
+            }
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            alert('Recording uploaded successfully! Analysis will begin shortly.');
+            window.location.href = data.redirect_url || `/dashboard/recordings/${data.recording_id}/`;
+        } else {
+            throw new Error(data.message || 'Upload failed');
+        }
+    } catch (error) {
+        console.error('Upload error:', error);
+        alert('Failed to upload recording. Please try again.');
+        uploadButton.disabled = false;
+        uploadButton.innerHTML = '<i class="fas fa-upload mr-2"></i>Upload & Analyze';
+    }
+}
+</script>
+{% endblock %}

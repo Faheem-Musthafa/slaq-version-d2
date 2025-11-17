@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package stuttering;
+
+service StutteringAnalysis {
+  rpc AnalyzeAudio (AudioAnalysisRequest) returns (AudioAnalysisResponse);
+  rpc StreamAnalysis (stream AudioChunk) returns (stream AnalysisUpdate);
+  rpc GetAnalysisStatus (AnalysisStatusRequest) returns (AnalysisStatusResponse);
+}
+
+message AudioAnalysisRequest {
+  string recording_id = 1;
+  string audio_path = 2;
+  string target_transcript = 3;
+  AudioConfig config = 4;
+}
+
+message AudioAnalysisResponse {
+  string recording_id = 1;
+  AnalysisResult result = 2;
+  string status = 3;
+  float processing_time = 4;
+}
+
+message AnalysisResult {
+  string actual_transcript = 1;
+  repeated string mismatched_chars = 2;
+  float mismatch_percentage = 3;
+  float ctc_loss = 4;
+  string severity = 5;
+  float confidence = 6;
+}
+
+message AudioChunk {
+  bytes data = 1;
+  int32 sequence_number = 2;
+}
+
+message AnalysisUpdate {
+  string recording_id = 1;
+  float progress = 2;
+  string status = 3;
+}
+
+message AnalysisStatusRequest {
+  string recording_id = 1;
+}
+
+message AnalysisStatusResponse {
+  string recording_id = 1;
+  string status = 2;
+  float progress = 3;
+}
+
+message AudioConfig {
+  int32 sample_rate = 1;
+  string model_name = 2;
+}
