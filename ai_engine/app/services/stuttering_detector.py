@@ -83,16 +83,11 @@ class StutteringDetector:
             model = self.model_manager.get_model('xlsr')
             processor = self.model_manager.get_processor('xlsr')
             
-            # Load audio
-            waveform, sample_rate = torchaudio.load(audio_file)
-            
-            # Resample if needed
-            if sample_rate != 16000:
-                resampler = torchaudio.transforms.Resample(sample_rate, 16000)
-                waveform = resampler(waveform)
+            # Load audio with librosa (handles resampling automatically)
+            waveform_np, _ = librosa.load(audio_file, sr=16000)
             
             # Process audio
-            input_values = processor(waveform[0], return_tensors="pt").input_values
+            input_values = processor(waveform_np, return_tensors="pt").input_values
             
             # Get predictions
             with torch.no_grad():
@@ -154,16 +149,11 @@ class StutteringDetector:
             model = self.model_manager.get_model('base')
             processor = self.model_manager.get_processor('base')
             
-            # Load waveform
-            waveform, sample_rate = torchaudio.load(audio_file)
-            
-            # Resample if needed
-            if sample_rate != 16000:
-                resampler = torchaudio.transforms.Resample(sample_rate, 16000)
-                waveform = resampler(waveform)
+            # Load waveform with librosa
+            waveform_np, _ = librosa.load(audio_file, sr=16000)
             
             # Process with base model for CTC loss
-            input_values = processor(waveform[0], return_tensors="pt").input_values
+            input_values = processor(waveform_np, return_tensors="pt").input_values
             
             with torch.no_grad():
                 logits = model(input_values).logits
